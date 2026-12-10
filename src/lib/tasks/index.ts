@@ -573,6 +573,9 @@ export const tasks: Task[] = [
   },
 ];
 
+// A small mix of easy and tricky tasks for cheap demo runs.
+export const quickTaskIds: string[] = ["util-slugify", "util-chunk", "util-roman-to-int", "logic-filter-sort"];
+
 // Find a task by its id, or undefined if no task has that id.
 export function getTaskById(id: string): Task | undefined {
   return tasks.find((task) => task.id === id);
