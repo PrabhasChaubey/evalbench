@@ -78,6 +78,9 @@ function grade({ code, entry, tests }) {
 // Worker wiring: only when running inside a Web Worker.
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {
   self.onmessage = (e) => self.postMessage(grade(e.data));
+  // Tell the page this file has loaded and is listening. The page starts its code timer only
+  // after this, so a slow load can never be mistaken for slow code.
+  self.postMessage({ type: "ready" });
 }
 
 // Node wiring: only when CommonJS `module` exists (terminal tests).
