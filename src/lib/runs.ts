@@ -32,11 +32,16 @@ function toObjectId(runId: string): ObjectId | null {
 }
 
 // Save a new run for the given tasks, with a copy of the current prompt variants.
-export async function createRun(taskIds: string[]): Promise<RunRecord> {
+// If customPrompt is given (already validated by the caller), it replaces Variant B's system
+// prompt in this run's copy and B is labelled "Custom", so the run records exactly what was used.
+export async function createRun(taskIds: string[], customPrompt?: string): Promise<RunRecord> {
+  const runVariants = variants.map((v) =>
+    customPrompt !== undefined && v.id === "B" ? { id: v.id, name: "Custom", systemPrompt: customPrompt } : { ...v },
+  );
   const doc: RunDoc = {
     createdAt: new Date().toISOString(),
     model: process.env.GEMINI_MODEL || "unknown",
-    variants: variants.map((v) => ({ ...v })),
+    variants: runVariants,
     taskIds: [...taskIds],
     status: "running",
     seeded: false,
