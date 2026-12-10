@@ -11,6 +11,12 @@ EvalBench gives a model a fixed set of small coding tasks, runs them under two p
 1. Open the live demo and click the run marked **seeded**. It is a complete run of all 12 tasks with both prompt styles, so you can see a full result immediately.
 2. Optional: go back and click **Start quick run** (4 tasks, 8 model calls, about a minute), then **Start run**, and watch results arrive one by one.
 
+## Features
+
+- **Custom prompt:** type your own system prompt (max 600 characters); it replaces Variant B and is compared against the Baseline. The server saves it in the run, and the browser never sends prompt text to the model route.
+- **View:** open any result to read the model's full reply, test score and error.
+- **Prompts used:** each run page shows the exact prompts compared.
+
 ## What the two prompt styles are
 
 | | System prompt |
@@ -52,6 +58,7 @@ A **run** is one experiment: the chosen tasks, each tried with A and with B. Eve
 
 - **The browser drives the run, not the server.** A run takes minutes, and serverless functions have short time limits. Driving from the browser keeps every server call short and lets the page show live progress. The cost: closing the tab pauses the run (it can be continued).
 - **Grading happens in the browser, in a Web Worker.** The code is written by an AI, so it is not trusted. A fresh worker is used for every task and is killed after 2 seconds, so an infinite loop cannot hang anything. It also fails a task if the function changes its input. The cost: a worker is not a hardened sandbox.
+- **The grader timer starts only when the worker reports ready.** An earlier version started the 2-second timer before the worker file had loaded, so a slow load could fail a correct answer as "Timed out". I found this while checking a live result. Now loading has its own, longer limit, and the timeout measures only the code.
 - **The server never accepts prompt text.** The browser sends only a task id and a variant id, and the server builds the prompt. Strangers cannot use the API key as a general chatbot.
 - **Fair comparison.** Only tasks that both A and B completed are counted, so a stopped run cannot make one variant look better. Jobs alternate A, B, A, B, for the same reason.
 - **Honest verdict.** The one-line summary comes from fixed thresholds (10% token change, 5 points of pass rate), not from judgment. Runs with fewer than 10 tasks are labelled a rough guide.
@@ -72,6 +79,7 @@ Each task's tests were checked against a correct reference solution (must pass e
 
 - **The task set is easy for this model.** Both variants pass everything, so the dashboard shows a token saving but cannot show an accuracy difference. Harder tasks are the most useful next step.
 - **Small sample, one try per task.** No repeated trials and no confidence intervals. Model output varies between runs, so treat results as indicative.
+- **Results vary between runs.** The same prompt scored 4/4 once and 3/4 another time, so one run is a rough guide, not proof. A custom prompt can make the model skip code, which is graded as a failure.
 - **Timing is noisy.** Each task is one call, and a single slow call can swing results. The summary shows the median time, which helps, but tokens are the reliable metric.
 - **Thinking tokens often show 0.** The thinking level is set low, and the model may not report them.
 - **The worker is not a perfect sandbox.** It can still use the network, and an infinite loop only stops because we terminate the worker.
