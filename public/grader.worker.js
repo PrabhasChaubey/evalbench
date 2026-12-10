@@ -55,8 +55,16 @@ function grade({ code, entry, tests }) {
   let firstError;
   for (const test of tests) {
     try {
-      const actual = fn(...test.input);
-      if (deepEqual(actual, test.expected)) testsPassed++;
+      // One copy goes to the function, the other stays untouched as a snapshot.
+      const args = JSON.parse(JSON.stringify(test.input));
+      const snapshot = JSON.parse(JSON.stringify(test.input));
+      const actual = fn(...args);
+      if (!deepEqual(args, snapshot)) {
+        // Right answer or not, changing the input breaks the task's rules.
+        if (firstError === undefined) firstError = "Modified its input";
+      } else if (deepEqual(actual, test.expected)) {
+        testsPassed++;
+      }
     } catch (err) {
       if (firstError === undefined) firstError = errorMessage(err);
     }
