@@ -72,7 +72,7 @@ Each task's tests were checked against a correct reference solution (must pass e
 
 - **The task set is easy for this model.** Both variants pass everything, so the dashboard shows a token saving but cannot show an accuracy difference. Harder tasks are the most useful next step.
 - **Small sample, one try per task.** No repeated trials and no confidence intervals. Model output varies between runs, so treat results as indicative.
-- **Timing is noisy.** Each task is one call, and a single slow call can swing the average time. Tokens are the reliable metric.
+- **Timing is noisy.** Each task is one call, and a single slow call can swing results. The summary shows the median time, which helps, but tokens are the reliable metric.
 - **Thinking tokens often show 0.** The thinking level is set low, and the model may not report them.
 - **The worker is not a perfect sandbox.** It can still use the network, and an infinite loop only stops because we terminate the worker.
 - **Test inputs are limited to plain data** (strings, finite numbers, booleans, null, arrays, objects), because inputs are copied with JSON to detect mutation.
