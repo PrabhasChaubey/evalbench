@@ -5,8 +5,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import RunBreakdown from "@/components/RunBreakdown";
+import RunSummary from "@/components/RunSummary";
 import { runAll, type ResultBody } from "@/lib/runner";
-import type { RunRecord } from "@/lib/types";
+import type { ResultRecord, RunRecord } from "@/lib/types";
 
 type RunData = { run: RunRecord; results: ResultBody[] };
 type Notice = { kind: "error" | "info"; text: string };
@@ -197,6 +199,10 @@ export default function RunPage() {
           <div className="h-full bg-green-600 transition-all" style={{ width: `${percent}%` }} />
         </div>
       </section>
+
+      {/* Results added during a run lack runId/createdAt, which the summary never reads. */}
+      <RunSummary results={results as ResultRecord[]} variants={run.variants} />
+      <RunBreakdown results={results as ResultRecord[]} variants={run.variants} />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center gap-4">
