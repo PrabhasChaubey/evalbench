@@ -27,8 +27,12 @@ function toRunRecord(doc: WithId<RunDoc>): RunRecord {
 }
 
 // A run id is valid only if it is a 24-character hex string (a MongoDB ObjectId).
+export function isValidRunId(runId: unknown): runId is string {
+  return typeof runId === "string" && /^[0-9a-f]{24}$/i.test(runId);
+}
+
 function toObjectId(runId: string): ObjectId | null {
-  return /^[0-9a-f]{24}$/i.test(runId) ? new ObjectId(runId) : null;
+  return isValidRunId(runId) ? new ObjectId(runId) : null;
 }
 
 // Save a new run for the given tasks, with a copy of the current prompt variants.

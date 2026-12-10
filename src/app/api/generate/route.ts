@@ -1,8 +1,10 @@
 // POST /api/generate: asks Gemini to solve one task with one prompt variant.
-// The browser sends only { taskId, variantId }; the server looks up the prompts itself,
+// The browser sends only { taskId, variantId, runId? }; the server looks up the prompts itself
+// (from the saved run when runId is given), never accepting prompt text from the browser,
 // so the API key stays here and the endpoint cannot be used as a general chatbot.
 
 import { generate } from "@/lib/gemini";
+import { getRun, isValidRunId } from "@/lib/runs";
 import { getTaskById } from "@/lib/tasks";
 import type { VariantId } from "@/lib/types";
 import { buildUserPrompt, getVariant } from "@/lib/variants";
@@ -54,7 +56,7 @@ function safeMessage(err: unknown): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  // 1. Parse and validate the body: only { taskId, variantId } is accepted.
+  // 1. Parse and validate the body: { taskId, variantId, runId? }.
   let body: unknown;
   try {
     body = await request.json();
@@ -65,7 +67,8 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse(400, { error: "Body must be a JSON object with taskId and variantId" });
   }
 
-  const { taskId, variantId } = body as { taskId?: unknown; variantId?: unknown };
+  // Any other field (such as prompt text) is ignored: prompts only ever come from the server.
+  const { taskId, variantId, runId } = body as { taskId?: unknown; variantId?: unknown; runId?: unknown };
   if (variantId !== "A" && variantId !== "B") {
     return errorResponse(400, { error: 'variantId must be "A" or "B"' });
   }
@@ -74,13 +77,46 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse(400, { error: `Unknown taskId: ${JSON.stringify(taskId ?? null)}` });
   }
 
-  // 2. Build the prompts on the server and ask Gemini.
-  const variant = getVariant(variantId as VariantId);
+  // 2. Pick the system prompt. With a runId, use the copy saved in that run (it may hold a
+  // validated custom prompt for B); without one, use the global variants as before.
+  // The prompt text is never logged or echoed back.
+  let systemPrompt: string;
+  let resolvedVariantId: VariantId;
+  if (runId === undefined) {
+    const variant = getVariant(variantId as VariantId);
+    systemPrompt = variant.systemPrompt;
+    resolvedVariantId = variant.id;
+  } else {
+    if (!isValidRunId(runId)) {
+      return errorResponse(400, { error: "runId must be a valid run id" });
+    }
+    let run;
+    try {
+      run = await getRun(runId);
+    } catch {
+      // Generic message: driver errors can contain connection details.
+      return errorResponse(500, { error: "Database error", retryable: false });
+    }
+    if (!run) {
+      return errorResponse(404, { error: "Run not found" });
+    }
+    if (!run.taskIds.includes(task.id)) {
+      return errorResponse(400, { error: `Task ${task.id} is not part of this run` });
+    }
+    const variant = run.variants.find((v) => v.id === variantId);
+    if (!variant) {
+      return errorResponse(400, { error: `Variant ${variantId} is not part of this run` });
+    }
+    systemPrompt = variant.systemPrompt;
+    resolvedVariantId = variant.id;
+  }
+
+  // 3. Build the user prompt on the server and ask Gemini.
   try {
-    const result = await generate(variant.systemPrompt, buildUserPrompt(task.prompt));
+    const result = await generate(systemPrompt, buildUserPrompt(task.prompt));
     return Response.json({
       taskId: task.id,
-      variantId: variant.id,
+      variantId: resolvedVariantId,
       output: result.output,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
@@ -88,7 +124,7 @@ export async function POST(request: Request): Promise<Response> {
       latencyMs: result.latencyMs,
     });
   } catch (err) {
-    // 3. Turn failures into data the caller can act on. The SDK makes no retries of its own
+    // 4. Turn failures into data the caller can act on. The SDK makes no retries of its own
     // (the free tier is only 5 requests per minute, so hidden retries would waste quota and
     // hide real errors). Instead we tell the browser runner which failures are worth retrying.
     if (isRateLimit(err)) {
