@@ -1,11 +1,30 @@
 // /api/runs: POST creates a run, GET lists recent runs.
 
 import { connection } from "next/server";
+import { getDb } from "@/lib/db";
 import { createRun, listRuns } from "@/lib/runs";
 import { getTaskById, tasks } from "@/lib/tasks";
 
 // Generic message for database failures: driver errors can contain connection details.
 const DB_ERROR = "Database error";
+
+// At most this many new runs in any 24 hours. The site is public and uses our free Gemini
+// quota (500 requests per day); a full run uses 24 requests, so 10 runs stays safely under
+// it and also stops spam filling our free database.
+const DAILY_RUN_LIMIT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const LIMIT_ERROR =
+  "Daily run limit reached (10 per day). Please try again tomorrow, or open the seeded run to see a full result.";
+
+// Runs created in the last 24 hours, not counting the seeded showcase run.
+// createdAt is stored as an ISO string in UTC ("...Z"), and such strings sort in time
+// order, so a plain string comparison against the cutoff works.
+async function countRunsLast24h(): Promise<number> {
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  const db = await getDb();
+  return db.collection("runs").countDocuments({ createdAt: { $gte: since }, seeded: { $ne: true } });
+}
 
 // POST { taskIds?: string[] } -> 201 with the new RunRecord. Missing taskIds means all tasks.
 export async function POST(request: Request): Promise<Response> {
@@ -42,6 +61,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
+    if ((await countRunsLast24h()) >= DAILY_RUN_LIMIT) {
+      return Response.json({ error: LIMIT_ERROR }, { status: 429 });
+    }
     const run = await createRun(taskIds);
     return Response.json(run, { status: 201 });
   } catch {

@@ -56,6 +56,12 @@ export default function Home() {
         } catch {
           // keep the status message
         }
+        // The daily limit message is already a full, friendly sentence: show it as it is.
+        if (res.status === 429) {
+          setCreateError(message);
+          setCreating(false);
+          return;
+        }
         throw new Error(message);
       }
       const run = (await res.json()) as RunRecord;
