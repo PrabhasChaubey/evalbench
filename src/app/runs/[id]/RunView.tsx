@@ -9,7 +9,9 @@ import RunBreakdown from "@/components/RunBreakdown";
 import RunSummary from "@/components/RunSummary";
 import { runAll, type ResultBody } from "@/lib/runner";
 import { getTaskById } from "@/lib/tasks";
-import type { ResultRecord, RunRecord } from "@/lib/types";
+import type { ResultRecord, RunRecord, Variant } from "@/lib/types";
+import PromptsUsed from "./PromptsUsed";
+import { runVariants, variantLabel } from "./runVariants";
 
 type RunData = { run: RunRecord; results: ResultBody[] };
 type Notice = { kind: "error" | "info"; text: string };
@@ -40,10 +42,10 @@ function sortResults(results: ResultBody[], taskIds: string[]): ResultBody[] {
 }
 
 // The next job without a saved result, in the same interleaved order runAll uses.
-function nextJob(run: RunRecord, results: ResultBody[]): string | null {
+function nextJob(run: RunRecord, variants: Variant[], results: ResultBody[]): string | null {
   const saved = new Set(results.map((r) => `${r.taskId}/${r.variantId}`));
   for (const taskId of run.taskIds) {
-    for (const v of run.variants) {
+    for (const v of variants) {
       if (!saved.has(`${taskId}/${v.id}`)) return `${taskId} / ${v.id}`;
     }
   }
@@ -154,11 +156,13 @@ export default function RunView() {
   }
 
   const { run } = data;
+  // The names and prompts this run actually used (a custom B shows as "Custom" with its text).
+  const variants = runVariants(run.variants);
   const results = sortResults(data.results, run.taskIds);
-  const total = run.taskIds.length * run.variants.length;
+  const total = run.taskIds.length * variants.length;
   const done = results.length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-  const current = running ? nextJob(run, data.results) : null;
+  const current = running ? nextJob(run, variants, data.results) : null;
 
   let button;
   if (running) {
@@ -196,9 +200,11 @@ export default function RunView() {
             valueClass={run.status === "done" ? "text-green-600" : "text-amber-600"}
           />
           <Field label="Tasks" value={String(run.taskIds.length)} />
-          <Field label="Variants" value={run.variants.map((v) => `${v.id}: ${v.name}`).join(", ")} />
+          <Field label="Variants" value={variants.map((v) => `${v.id}: ${v.name}`).join(", ")} />
         </dl>
       </header>
+
+      <PromptsUsed variants={variants} />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-sm">
@@ -213,8 +219,8 @@ export default function RunView() {
       </section>
 
       {/* Results added during a run lack runId/createdAt, which the summary never reads. */}
-      <RunSummary results={results as ResultRecord[]} variants={run.variants} />
-      <RunBreakdown results={results as ResultRecord[]} variants={run.variants} />
+      <RunSummary results={results as ResultRecord[]} variants={variants} />
+      <RunBreakdown results={results as ResultRecord[]} variants={variants} />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center gap-4">
@@ -268,7 +274,7 @@ export default function RunView() {
                 <Fragment key={key}>
                   <tr className="border-b border-zinc-200 dark:border-zinc-800">
                     <td className="py-2 pr-4 font-mono text-xs">{r.taskId}</td>
-                    <td className="py-2 pr-4">{r.variantId}</td>
+                    <td className="py-2 pr-4">{variantLabel(variants, r.variantId)}</td>
                     <td className={`py-2 pr-4 ${r.passed ? "text-green-600" : "text-red-600"}`}>
                       {r.passed ? "yes" : "no"}
                     </td>

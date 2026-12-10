@@ -60,6 +60,10 @@ export default function RunSummary({ results, variants }: { results: ResultRecor
   return (
     <section className="flex flex-col gap-4 rounded-md border border-zinc-200 p-5 dark:border-zinc-800">
       <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-600 dark:text-zinc-400">Summary</h2>
+      {/* The verdict talks about "B"; name both sides with this run's own labels. */}
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        {variantLabel(variants, "B")} compared with {variantLabel(variants, "A")}
+      </p>
       <p className="text-2xl font-semibold tracking-tight">{verdict.headline}</p>
 
       {pairs > 0 && (
