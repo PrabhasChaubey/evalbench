@@ -3,11 +3,12 @@
 // One run: shows its results, and starts, continues or stops it in this browser tab.
 // The run happens here (not on the server) because grading uses a Web Worker.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import RunBreakdown from "@/components/RunBreakdown";
 import RunSummary from "@/components/RunSummary";
 import { runAll, type ResultBody } from "@/lib/runner";
+import { getTaskById } from "@/lib/tasks";
 import type { ResultRecord, RunRecord } from "@/lib/types";
 
 type RunData = { run: RunRecord; results: ResultBody[] };
@@ -55,6 +56,17 @@ export default function RunView() {
   const [loadState, setLoadState] = useState<"loading" | "ready" | "notfound" | "error">("loading");
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Result rows whose detail (the model's reply) is open, keyed "taskId/variantId".
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
+
+  function toggleRow(key: string) {
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
   const abortRef = useRef<AbortController | null>(null);
   // A ref, not state, so a double click can never start two runs before React re-renders.
   const runningRef = useRef(false);
@@ -241,26 +253,54 @@ export default function RunView() {
               <th className="py-2 pr-4">Output tokens</th>
               <th className="py-2 pr-4">Thought tokens</th>
               <th className="py-2 pr-4">Time (ms)</th>
-              <th className="py-2">Error</th>
+              <th className="py-2 pr-4">Error</th>
+              <th className="py-2">
+                <span className="sr-only">Details</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {results.map((r) => (
-              <tr key={`${r.taskId}/${r.variantId}`} className="border-b border-zinc-200 dark:border-zinc-800">
-                <td className="py-2 pr-4 font-mono text-xs">{r.taskId}</td>
-                <td className="py-2 pr-4">{r.variantId}</td>
-                <td className={`py-2 pr-4 ${r.passed ? "text-green-600" : "text-red-600"}`}>
-                  {r.passed ? "yes" : "no"}
-                </td>
-                <td className="py-2 pr-4">
-                  {r.testsPassed}/{r.testsTotal}
-                </td>
-                <td className="py-2 pr-4">{r.outputTokens}</td>
-                <td className="py-2 pr-4">{r.thoughtTokens}</td>
-                <td className="py-2 pr-4">{r.latencyMs}</td>
-                <td className="py-2 font-mono text-xs">{r.error ?? "—"}</td>
-              </tr>
-            ))}
+            {results.map((r) => {
+              const key = `${r.taskId}/${r.variantId}`;
+              const isOpen = openRows.has(key);
+              const detailId = `detail-${r.taskId}-${r.variantId}`;
+              return (
+                <Fragment key={key}>
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800">
+                    <td className="py-2 pr-4 font-mono text-xs">{r.taskId}</td>
+                    <td className="py-2 pr-4">{r.variantId}</td>
+                    <td className={`py-2 pr-4 ${r.passed ? "text-green-600" : "text-red-600"}`}>
+                      {r.passed ? "yes" : "no"}
+                    </td>
+                    <td className="py-2 pr-4">
+                      {r.testsPassed}/{r.testsTotal}
+                    </td>
+                    <td className="py-2 pr-4">{r.outputTokens}</td>
+                    <td className="py-2 pr-4">{r.thoughtTokens}</td>
+                    <td className="py-2 pr-4">{r.latencyMs}</td>
+                    <td className="py-2 pr-4 font-mono text-xs">{r.error ?? "—"}</td>
+                    <td className="py-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleRow(key)}
+                        aria-expanded={isOpen}
+                        aria-controls={detailId}
+                        className="rounded border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      >
+                        {isOpen ? "Hide" : "View"}
+                      </button>
+                    </td>
+                  </tr>
+                  {isOpen && (
+                    <tr id={detailId} className="border-b border-zinc-200 dark:border-zinc-800">
+                      <td colSpan={9} className="py-3">
+                        <ResultDetail result={r} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -279,6 +319,30 @@ function Field({ label, value, valueClass }: { label: string; value: string; val
     <div className="flex gap-2">
       <dt className="text-zinc-600 dark:text-zinc-400">{label}:</dt>
       <dd className={valueClass}>{value}</dd>
+    </div>
+  );
+}
+
+// The evidence for one result: task, tests, error and the model's full raw reply.
+// The reply is shown as plain text (React escapes it), never rendered as HTML.
+function ResultDetail({ result }: { result: ResultBody }) {
+  const title = getTaskById(result.taskId)?.title ?? result.taskId;
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-zinc-50 p-4 dark:bg-zinc-900">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <span className="font-medium">{title}</span>
+        <span className="text-zinc-600 dark:text-zinc-400">
+          Tests passed: {result.testsPassed} / {result.testsTotal}
+        </span>
+      </div>
+      {result.error && (
+        <p className="text-sm text-red-700 dark:text-red-300">
+          Error: <span className="font-mono">{result.error}</span>
+        </p>
+      )}
+      <pre className="max-h-[300px] overflow-auto whitespace-pre-wrap break-words rounded border border-zinc-200 bg-white p-3 font-mono text-xs dark:border-zinc-800 dark:bg-zinc-950">
+        {result.output === "" ? "(no reply saved)" : result.output}
+      </pre>
     </div>
   );
 }
