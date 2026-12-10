@@ -40,7 +40,10 @@ async function errorFromResponse(res: Response): Promise<string> {
 }
 
 // Ask /api/generate for one task under one variant, retrying temporary failures.
+// runId is sent with every try so the server uses the system prompt saved in that run
+// (which may be a custom prompt). Only ids are sent, never prompt text.
 export async function generateWithRetry(
+  runId: string,
   taskId: string,
   variantId: VariantId,
   options: GenerateOptions = {},
@@ -60,7 +63,7 @@ export async function generateWithRetry(
       res = await fetchFn("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId, variantId }),
+        body: JSON.stringify({ runId, taskId, variantId }),
       });
     } catch (err) {
       // The network call itself failed (offline, connection dropped): temporary, so retry.
@@ -111,7 +114,7 @@ export async function runTask(runId: string, task: Task, variantId: VariantId): 
   const testsTotal = task.tests.length;
   let body: ResultBody;
 
-  const gen = await generateWithRetry(task.id, variantId);
+  const gen = await generateWithRetry(runId, task.id, variantId);
   if (!gen.ok) {
     // No reply at all: record the error, nothing to grade.
     body = {
