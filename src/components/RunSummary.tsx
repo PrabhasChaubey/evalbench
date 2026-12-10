@@ -50,10 +50,10 @@ export default function RunSummary({ results, variants }: { results: ResultRecor
       change: percentChange(a.avgInputTokens, b.avgInputTokens),
     },
     {
-      metric: "Avg time (s)",
-      a: (a.avgLatencyMs / 1000).toFixed(1),
-      b: (b.avgLatencyMs / 1000).toFixed(1),
-      change: percentChange(a.avgLatencyMs, b.avgLatencyMs),
+      metric: "Median time (s)",
+      a: (a.medianLatencyMs / 1000).toFixed(1),
+      b: (b.medianLatencyMs / 1000).toFixed(1),
+      change: percentChange(a.medianLatencyMs, b.medianLatencyMs),
     },
   ];
 
@@ -89,6 +89,9 @@ export default function RunSummary({ results, variants }: { results: ResultRecor
               ))}
             </tbody>
           </table>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Time is the median of single calls, so it is a rough hint. Token counts are the reliable measure.
+          </p>
         </>
       )}
     </section>

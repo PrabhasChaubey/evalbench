@@ -19,11 +19,20 @@ export type VariantStats = {
   avgThoughtTokens: number;
   avgGeneratedTokens: number; // output + thought tokens: everything the model produced
   avgLatencyMs: number;
+  medianLatencyMs: number; // middle value: one very slow call cannot drag it up like the average
 };
 
 // Average of a list of numbers, or 0 for an empty list (never NaN).
 function average(values: number[]): number {
   return values.length === 0 ? 0 : values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+// Middle value of a list (the average of the two middle values for an even count), or 0 if empty.
+function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((x, y) => x - y);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 // Pass rate and averages over the given results, so each variant can be shown as one row.
@@ -40,6 +49,7 @@ export function summarize(results: ResultRecord[]): VariantStats {
     avgThoughtTokens: average(results.map((r) => r.thoughtTokens)),
     avgGeneratedTokens: average(results.map((r) => r.outputTokens + r.thoughtTokens)),
     avgLatencyMs: average(results.map((r) => r.latencyMs)),
+    medianLatencyMs: median(results.map((r) => r.latencyMs)),
   };
 }
 
