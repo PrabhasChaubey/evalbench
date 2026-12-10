@@ -37,6 +37,34 @@ export type GenerationResult = {
   error?: string;
 };
 
+// One saved experiment; `variants` is a copy of the prompts used, so old runs still make sense after prompts change.
+export type RunRecord = {
+  id: string;
+  createdAt: string;
+  model: string;
+  variants: Variant[];
+  taskIds: string[];
+  status: "running" | "done";
+  seeded: boolean;
+};
+
+// One saved answer for a task under a variant in a run: the generation and its grade together.
+export type ResultRecord = {
+  runId: string;
+  taskId: string;
+  variantId: VariantId;
+  output: string;
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  latencyMs: number;
+  passed: boolean;
+  testsPassed: number;
+  testsTotal: number;
+  error?: string;
+  createdAt: string;
+};
+
 // The outcome of grading one generated answer against its task's tests; `error` is set if grading crashed.
 export type GradeResult = {
   taskId: string;
