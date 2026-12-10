@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CustomPromptInput } from "@/components/CustomPromptInput";
 import { quickTaskIds, tasks } from "@/lib/tasks";
 import type { RunRecord } from "@/lib/types";
 
@@ -25,6 +26,7 @@ export default function Home() {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [customPrompt, setCustomPrompt] = useState("");
   const [runs, setRuns] = useState<RunsState>({ kind: "loading" });
 
   useEffect(() => {
@@ -38,15 +40,18 @@ export default function Home() {
   }, []);
 
   // Create a run and open its page. The run is not started here: the user presses Start there.
+  // With text in the prompt box, it is sent as customPrompt and becomes Variant B in this run;
+  // an empty box (or only spaces) creates a normal run, exactly as before.
   async function createRun(taskIds: string[]) {
     if (creating) return;
     setCreating(true);
     setCreateError(null);
+    const trimmed = customPrompt.trim();
     try {
       const res = await fetch("/api/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskIds }),
+        body: JSON.stringify(trimmed === "" ? { taskIds } : { taskIds, customPrompt: trimmed }),
       });
       if (!res.ok) {
         let message = `status ${res.status}`;
@@ -56,8 +61,9 @@ export default function Home() {
         } catch {
           // keep the status message
         }
-        // The daily limit message is already a full, friendly sentence: show it as it is.
-        if (res.status === 429) {
+        // The prompt (400) and daily limit (429) messages are already full, friendly
+        // sentences: show them as they are.
+        if (res.status === 400 || res.status === 429) {
           setCreateError(message);
           setCreating(false);
           return;
@@ -85,6 +91,7 @@ export default function Home() {
       </header>
 
       <section className="flex flex-col gap-4">
+        <CustomPromptInput value={customPrompt} onChange={setCustomPrompt} disabled={creating} />
         <div className="flex flex-col gap-4 sm:flex-row">
           <RunButton
             label="Start quick run"
