@@ -31,6 +31,8 @@ export type GenerationResult = {
   output: string;
   inputTokens: number;
   outputTokens: number;
+  // Tokens spent on hidden reasoning, tracked separately from visible output.
+  thoughtTokens?: number;
   latencyMs: number;
   error?: string;
 };
